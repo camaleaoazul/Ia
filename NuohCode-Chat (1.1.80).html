@@ -1,0 +1,134 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NuohCode</title>
+<style>
+:root{color-scheme:light;--bg:#fff;--fg:#1f1f1f;--mut:#5f6368;--soft:#f0f4f9;--line:#e3e6ea;--ac:#0b57d0}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{height:100%;max-width:760px;margin:auto;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;gap:8px;padding:10px 0}
+header b{font-size:18px;flex:1;display:flex;align-items:center;gap:6px}header b span{color:var(--ac)}
+select,button{font:inherit;font-size:14px;color:var(--fg);background:#fff;border:1px solid var(--line);border-radius:18px;padding:6px 12px;cursor:pointer}
+select:hover,button:hover{background:var(--soft)}
+#bar{height:3px;background:var(--ac);width:0;transition:width .3s;border-radius:2px}
+#status{font-size:12px;color:var(--mut);min-height:18px;padding:4px 2px}
+#log{flex:1;overflow:auto;min-height:0;display:flex;flex-direction:column;gap:20px;padding:8px 0}
+.msg{overflow-wrap:anywhere;white-space:pre-wrap;min-width:0}
+.u{align-self:flex-end;max-width:85%;background:var(--soft);border-radius:20px 20px 4px 20px;padding:10px 16px}
+.u img{display:block;max-width:220px;max-height:170px;border-radius:12px;margin-bottom:6px}
+.n{display:flex;gap:12px}.n i{font-style:normal;color:var(--ac);font-size:20px;line-height:1.4}.n div{flex:1;min-width:0}
+#hero{margin:auto 0;text-align:left;padding:0 6px}
+#hero h2{font-size:34px;margin:0 0 4px;font-weight:500;background:linear-gradient(90deg,#4285f4,#9b72cb,#d96570);-webkit-background-clip:text;background-clip:text;color:transparent}
+#hero p{margin:0 0 18px;color:var(--mut);font-size:22px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{background:var(--soft);border:0;border-radius:14px;padding:10px 14px;text-align:left}
+.code{background:#f6f8fa;border:1px solid var(--line);border-radius:10px;margin:8px 0;white-space:normal;overflow:hidden}
+.code>div{display:flex;justify-content:space-between;align-items:center;padding:2px 10px;background:var(--soft);font-size:12px;color:var(--mut)}
+.code button{border:0;background:none;padding:4px 6px;font-size:12px;color:var(--ac)}
+pre{margin:0;padding:10px 12px;overflow:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--soft);padding:1px 5px;border-radius:5px;font-size:.9em}pre code{background:none;padding:0}
+footer{padding:6px 0 10px}
+#att{display:none;align-items:center;gap:8px;font-size:13px;background:var(--soft);border-radius:12px;padding:6px 12px;margin-bottom:6px;width:fit-content;max-width:100%}
+#att button{border:0;background:none;padding:0 4px;color:var(--mut)}
+form{display:flex;align-items:flex-end;gap:6px;background:var(--soft);border-radius:28px;padding:6px 8px}
+#clip{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;cursor:pointer;font-size:24px;color:var(--mut)}#clip:hover{background:#e3e8ef}
+textarea{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;resize:none;padding:9px 4px;max-height:160px;color:var(--fg)}
+#send{width:40px;height:40px;border-radius:50%;border:0;background:var(--ac);color:#fff;font-size:20px;padding:0}#send:hover{background:#0842a0}
+.opt{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mut);padding:6px 10px 0}.opt input{accent-color:var(--ac)}
+</style></head><body>
+<div id="app">
+<header><b><span>✦</span>NuohCode</b><select id="mdl" aria-label="Modelo" hidden></select><button id="new" title="Nova conversa">＋ Novo</button></header>
+<div id="bar"></div><div id="status">Preparando…</div>
+<main id="log" aria-live="polite"></main>
+<footer><div id="att"><span id="an"></span><button id="ax" type="button" aria-label="Remover">✕</button></div>
+<form id="f"><label id="clip" title="Anexar imagem ou arquivo">＋<input id="file" type="file" hidden accept="image/*,.txt,.md,.csv,.json,.js,.ts,.py,.html,.css,.java,.c,.cpp,.cs,.go,.rs,.php,.sql,.xml,.yml,.yaml,.log,.pdf"></label>
+<textarea id="q" rows="1" placeholder="Pergunte ao NuohCode"></textarea><button id="send" title="Enviar">↑</button></form>
+<label class="opt"><input id="web" type="checkbox" checked>Pesquisar na Wikipédia para responder melhor</label></footer>
+</div>
+<script type="module">
+/* Modelos grátis (Apache 2.0): Qwen2.5-0.5B-Instruct (texto), SmolLM2 (texto leve), SmolVLM-256M (imagens) */
+const LIB="https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.2";
+const MODELS={leve:["HuggingFaceTB/SmolLM2-135M-Instruct","Rápido (~135 a 200 MB)",{gpu:"q4f16",cpu:["q4"]}]};
+const VLM_ID="HuggingFaceTB/SmolVLM-256M-Instruct";
+const $=id=>document.getElementById(id),enc=encodeURIComponent,esc=s=>s.replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+let gpu=false,T=null,gen=null,vlm=null,tp=null,chat=[],att=null,busy=false,stopper=null;
+let pick=(()=>{try{return localStorage.getItem("nuohm2")}catch(e){}})();if(!MODELS[pick])pick="leve";
+
+/* guarda o modelo no próprio navegador (IndexedDB): baixa só 1 vez, funciona até abrindo o arquivo direto */
+const idbOp=async(m,...a)=>{const d=await new Promise((ok,no)=>{const r=indexedDB.open("nuoh-cache",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+ return new Promise((ok,no)=>{const q=d.transaction("f",m=="get"?"readonly":"readwrite").objectStore("f")[m](...a);q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})};
+const ck=r=>typeof r=="string"?r:r.url;
+const idbCache={async match(r){try{const v=await idbOp("get",ck(r));return v?new Response(v.b,{headers:{"content-type":v.t,"content-length":v.b.byteLength}}):undefined}catch(e){}},
+ async put(r,res){try{const b=await res.arrayBuffer();await idbOp("put",{b,t:res.headers.get("content-type")||"application/octet-stream"},ck(r))}catch(e){}}};
+const lib=async()=>T||(T=await import(LIB));
+const status=(t,p)=>{$("status").textContent=t;if(p!=null)$("bar").style.width=p+"%"};
+const prog=lbl=>{const f={};return p=>{if(p.status=="progress"&&p.total){f[p.file]=[p.loaded,p.total];let l=0,t=0;for(const k in f){l+=f[k][0];t+=f[k][1]}const pc=Math.round(100*l/t);status(`Baixando ${lbl}: ${pc}% de ${Math.round(t/1e6)} MB (só na 1ª vez)`,pc)}}};
+async function diag(){const t=async(n,u)=>{try{const c=new AbortController();setTimeout(()=>c.abort(),8000);await fetch(u,{signal:c.signal,mode:"no-cors"});return"✓ "+n}catch(e){return"✗ "+n}};
+ return(await Promise.all([t("jsdelivr","https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.4.2/package.json"),t("huggingface","https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/resolve/main/config.json")])).join("  ")}
+
+function loadText(){return tp||(tp=(async()=>{status("Carregando biblioteca…",2);const t=await lib();t.env.allowLocalModels=false;t.env.useCustomCache=true;t.env.customCache=idbCache;
+ let err;try{gpu=!!(navigator.gpu&&await navigator.gpu.requestAdapter())}catch(e){gpu=false}
+ const M=MODELS[pick];for(const[d,q]of[...(gpu?[["webgpu",M[2].gpu]]:[]),...M[2].cpu.map(x=>["wasm",x])]){
+  try{gen=await t.pipeline("text-generation",MODELS[pick][0],{device:d,dtype:q,progress_callback:prog("modelo")});status("Pronto · "+(d=="webgpu"?"rápido (GPU)":"CPU"),0);return}catch(e){err=e;console.warn(e)}}
+ tp=null;throw err})())}
+async function loadVlm(){if(vlm)return;const t=await lib();let err;
+ for(const[d,e]of gpu?[["webgpu","fp16"],["wasm","fp32"]]:[["wasm","fp32"]]){try{const processor=await t.AutoProcessor.from_pretrained(VLM_ID);
+  const model=await t.AutoModelForVision2Seq.from_pretrained(VLM_ID,{device:d,dtype:{embed_tokens:e,vision_encoder:"q4",decoder_model_merged:"q4"},progress_callback:prog("modelo de imagem")});vlm={processor,model};status("Pronto",0);return}catch(x){err=x;console.warn(x)}}
+ throw err}
+async function describe(url,q){await loadVlm();const{processor:p,model:m}=vlm;
+ const text=p.apply_chat_template([{role:"user",content:[{type:"image"},{type:"text",text:"Describe this image in detail and transcribe any visible text. "+(q?"Focus on: "+q:"")}]}],{add_generation_prompt:true});
+ const inp=await p(text,[await T.load_image(url)],{do_image_splitting:false}),ids=await m.generate({...inp,max_new_tokens:260,do_sample:false});
+ return p.batch_decode(ids.slice(null,[inp.input_ids.dims.at(-1),null]),{skip_special_tokens:true})[0].trim()}
+
+const tok=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/[^a-z0-9]+/).filter(w=>w.length>2);
+function excerpts(x,q){if(x.length<=4500)return x;const c=[];for(let i=0;i<x.length;i+=900)c.push(x.slice(i,i+900));const qt=new Set(tok(q));
+ return c.map((s,i)=>({i,s:tok(s).filter(w=>qt.has(w)).length+(i?0:1.5)})).sort((a,b)=>b.s-a.s).slice(0,4).sort((a,b)=>a.i-b.i).map(o=>c[o.i]).join("\n[...]\n")}
+async function readFile(f){
+ if(f.type.startsWith("image/"))return{kind:"img",name:f.name,url:URL.createObjectURL(f)};
+ if(/\.pdf$/i.test(f.name)){const L=await new Promise((ok,no)=>{if(window.pdfjsLib)return ok(pdfjsLib);const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";s.onload=()=>ok(window.pdfjsLib);s.onerror=no;document.head.append(s)});
+  L.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const d=await L.getDocument({data:await f.arrayBuffer()}).promise;let t="";for(let i=1;i<=Math.min(d.numPages,40);i++)t+=(await(await d.getPage(i)).getTextContent()).items.map(x=>x.str).join(" ")+"\n";return{kind:"txt",name:f.name,text:t}}
+ return{kind:"txt",name:f.name,text:await f.text()}}
+async function wiki(q){try{const c=new AbortController();setTimeout(()=>c.abort(),5000);
+ const j=await(await fetch(`https://pt.wikipedia.org/w/api.php?format=json&origin=*&action=query&generator=search&gsrsearch=${enc(q.replace(/[?!.]/g,""))}&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&exchars=1200`,{signal:c.signal})).json();
+ const p=Object.values(j.query.pages)[0];return p&&p.extract?{t:p.title,x:p.extract}:null}catch(e){return null}}
+
+const md=t=>t.split("```").map((p,i)=>{if(i%2){const n=p.indexOf("\n");return`<div class="code"><div><span>${esc(p.slice(0,n).trim()||"código")}</span><button type="button" data-copy>Copiar</button></div><pre><code>${esc(p.slice(n+1))}</code></pre></div>`}
+ return esc(p).replace(/`([^`\n]+)`/g,"<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g,"<b>$1</b>").replace(/^#{1,4} (.+)$/gm,"<b>$1</b>")}).join("");
+function user(text,img){const d=document.createElement("div");d.className="msg u";if(img){const i=document.createElement("img");i.src=img;d.append(i)}d.append(document.createTextNode(text));$("log").append(d);$("log").scrollTop=1e9}
+function bot(text){const d=document.createElement("div");d.className="msg n";d.innerHTML="<i>✦</i><div></div>";const b=d.lastChild;b.innerHTML=md(text);$("log").append(d);$("log").scrollTop=1e9;return b}
+function hero(){$("log").innerHTML=`<div id="hero"><h2>Olá!</h2><p>Como posso ajudar hoje?</p><div class="chips"></div></div>`;
+ ["Explique recursão com um exemplo","Escreva uma função em Python que ordena uma lista","Como funciona um buraco negro?"].forEach(s=>{const b=document.createElement("button");b.textContent=s;b.onclick=()=>{$("q").value=s;ask()};$("log").querySelector(".chips").append(b)})}
+
+async function ask(){const q=$("q").value.trim();
+ if(busy){stopper&&stopper.interrupt();return}
+ if(!q&&!att)return;busy=true;$("send").textContent="■";$("send").title="Parar";
+ const a=att;att=null;$("att").style.display="none";$("file").value="";$("q").value="";$("q").style.height="auto";
+ if(!chat.length)$("log").textContent="";
+ const shown=q||"Analise "+(a?a.name:"");user((a?"📎 "+a.name+"\n":"")+shown,a&&a.kind=="img"?a.url:null);
+ const out=bot("…");let txt="";
+ try{if(!gen)out.textContent="Carregando o modelo… respondo assim que terminar.";await loadText();let ctx="",src="";
+  if(a&&a.kind=="img"){out.textContent="Olhando a imagem…";ctx="DESCRIÇÃO DA IMAGEM (em inglês, gerada por outro modelo):\n"+await describe(a.url,q)}
+  else if(a)ctx=`ARQUIVO "${a.name}":\n`+excerpts(a.text,q);
+  else if($("web").checked&&q.length>12&&!/```|[{};]\s*$/.test(q)){out.textContent="Pesquisando…";const w=await wiki(q);if(w){ctx="CONTEXTO (Wikipédia: "+w.t+"):\n"+w.x;src="Wikipédia: "+w.t}}
+  const sys="Você é o NuohCode, assistente de programação e ciência. Responda em português do Brasil, direto e didático, em poucas frases. Use o CONTEXTO quando houver, reescrevendo com suas palavras. Se não souber, diga. Código em blocos ```."+(ctx?"\n\n"+ctx:"");
+  const msgs=[{role:"system",content:sys},...chat.slice(-4),{role:"user",content:shown}];
+  stopper=new T.InterruptableStoppingCriteria();status("Escrevendo…");
+  const st=new T.TextStreamer(gen.tokenizer,{skip_prompt:true,skip_special_tokens:true,callback_function:t=>{txt+=t;out.innerHTML=md(txt);$("log").scrollTop=1e9}});
+  await gen(msgs,{max_new_tokens:350,do_sample:true,temperature:.4,top_p:.9,repetition_penalty:1.1,streamer:st,stopping_criteria:stopper});
+  txt=txt.trim();if(src)out.innerHTML=md(txt)+`<div style="font-size:12px;color:var(--mut);margin-top:6px">Fonte: ${esc(src)}</div>`;
+  chat.push({role:"user",content:shown},{role:"assistant",content:txt});status("Pronto",0);
+ }catch(e){console.warn(e);status("Erro",0);const m=String(e&&e.message||e).slice(0,160);out.textContent="Não consegui rodar o modelo.\nErro: "+m+"\nTestando a conexão…";
+  diag().then(r=>out.textContent="Não consegui rodar o modelo.\nErro: "+m+"\nConexão: "+r+"\nSe aparecer ✗, o navegador/app está bloqueando o site. Abra este arquivo no Chrome, de preferência hospedado (GitHub Pages) ou com servidor local.")}
+ busy=false;$("send").textContent="↑";$("send").title="Enviar"}
+
+$("f").onsubmit=e=>{e.preventDefault();ask()};
+$("q").oninput=e=>{e.target.style.height="auto";e.target.style.height=Math.min(e.target.scrollHeight,160)+"px"};
+$("q").onkeydown=e=>{if(e.key=="Enter"&&!e.shiftKey&&matchMedia("(pointer:fine)").matches){e.preventDefault();ask()}};
+$("file").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{att=await readFile(f);$("an").textContent="📎 "+att.name;$("att").style.display="flex"}catch(x){status("Não consegui ler esse arquivo.")}};
+$("ax").onclick=()=>{att=null;$("att").style.display="none";$("file").value=""};
+$("new").onclick=()=>{if(busy)return;chat=[];hero()};
+$("log").onclick=e=>{const b=e.target.closest("[data-copy]");if(!b)return;const c=b.closest(".code").querySelector("code");navigator.clipboard.writeText(c.textContent).then(()=>b.textContent="Copiado").catch(()=>getSelection().selectAllChildren(c))};
+$("mdl").innerHTML=Object.entries(MODELS).map(([k,v])=>`<option value="${k}"${k==pick?" selected":""}>${v[1]}</option>`).join("");
+$("mdl").onchange=()=>{pick=$("mdl").value;try{localStorage.setItem("nuohm2",pick)}catch(e){}gen=null;tp=null;loadText().catch(x=>status("Erro: "+String(x&&x.message||x).slice(0,120)))};
+hero();(/^https?:$/.test(location.protocol)?loadText():Promise.resolve(status("Arquivo aberto sem endereço: o modelo baixa a cada uso. Hospede o arquivo (GitHub Pages) para guardar.",0))).catch(x=>{status("Erro ao carregar: "+String(x&&x.message||x).slice(0,140),0);diag().then(r=>status("Erro ao carregar. Conexão: "+r+" — abra no Chrome, hospedado ou com servidor local.",0))});
+</script></body></html>
